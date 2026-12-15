@@ -26,7 +26,7 @@ stale_weekly_days = 10           # [가정] 주간 지표가 이 일수를 넘�
 # 근거: IRS Publication 509 (2027) https://www.irs.gov/publications/p509 (2026-12-15 원문 확인)
 # 12월 결산이 아닌 법인은 날짜가 다르다. 여기서는 12월 결산 법인 기준만 적는다.
 [tax_dates]
-label = "미국 법인세 분납일"
+label = "US corporate estimated tax due date"
 months = [4, 6, 9, 12]
 day = 15
 source = "https://www.irs.gov/publications/p509"
@@ -38,61 +38,61 @@ source = "https://www.irs.gov/publications/p509"
 
 [[cards]]
 kind = "spread"
-title = "SOFR − IORB 스프레드"
-nickname = "온도계"
+title = "SOFR − IORB spread"
+nickname = "Thermometer"
 series = ["SOFR", "IORB"]
-desc = "은행들이 하룻밤 돈을 빌리는 금리(SOFR)가 연준이 지급준비금에 주는 이자(IORB)보다 얼마나 높은지 봅니다. 월말이 아닌데도 0보다 높은 날이 이어지면 시장에 돈이 모자란다는 뜻입니다."
+desc = "How far the rate banks pay to borrow overnight (SOFR) sits above the interest the Fed pays on reserve balances (IORB). If it stays above zero on days that are not month-end, the market is short of cash."
 
 [[cards]]
 kind = "srf"
-title = "SRF(상설레포) 사용액"
-nickname = "수도꼭지"
+title = "SRF (Standing Repo Facility) usage"
+nickname = "The tap"
 series = ["RPONTTLD"]
 unit = "bn"
-desc = "은행이 국채를 맡기고 연준에서 하룻밤 돈을 빌려 간 금액입니다. 시장에서 돈을 못 구할 때 트는 수도꼭지입니다. FRED의 연준 익일물 레포 합계(RPONTTLD)를 SRF 사용액으로 봅니다."
+desc = "The amount banks borrowed overnight from the Fed against Treasuries. It is the tap they open when they cannot get cash in the market. FRED's total of the Fed's overnight repo operations (RPONTTLD) is used as SRF usage."
 
 [[cards]]
 kind = "level"
-title = "지급준비금"
-nickname = "은행이 연준에 넣어 둔 돈"
+title = "Reserve balances"
+nickname = "Cash banks hold at the Fed"
 series = ["WRESBAL"]
 unit = "mn"
 freq = "weekly"
 reference = "reserves"
-desc = "은행들이 연준 계좌에 넣어 둔 돈입니다(주 평균). 이 돈이 줄수록 단기자금시장이 빡빡해집니다."
+desc = "The cash banks keep in their accounts at the Fed (weekly average). The lower it gets, the tighter the short-term funding market becomes."
 
 [[cards]]
 kind = "level"
-title = "TGA (재무부 계좌)"
-nickname = "세금이 지준을 빨아들이는 통로"
+title = "TGA (Treasury General Account)"
+nickname = "Where tax payments drain reserves"
 series = ["WTREGEN"]
 unit = "mn"
 freq = "weekly"
 show_events = true
-desc = "미국 재무부가 연준에 둔 계좌입니다(주 평균). 세금이 걷히거나 국채 대금이 들어오면 이 계좌가 늘고, 그만큼 은행의 지급준비금이 줄어듭니다."
+desc = "The US Treasury's account at the Fed (weekly average). When taxes are collected or Treasury issuance settles, this account grows and bank reserves fall by the same amount."
 
 [[cards]]
 kind = "level"
-title = "ON RRP(역레포) 잔액"
-nickname = "남은 완충재"
+title = "ON RRP (overnight reverse repo) balance"
+nickname = "Remaining buffer"
 series = ["RRPONTSYD"]
 unit = "bn"
 freq = "daily"
 reference = "rrp"
-desc = "MMF 같은 곳이 연준에 하룻밤 맡겨 둔 돈입니다. 지급준비금이 줄 때 먼저 닳아 주는 완충재입니다. 0에 가까우면 충격을 대신 받아 줄 돈이 없습니다."
+desc = "Cash that money market funds and others leave at the Fed overnight. It is the buffer that drains first when reserves fall. Near zero, there is nothing left to absorb a shock."
 
 [[cards]]
 kind = "rmp"
-title = "RMP(지준 관리 매입) 월 매입액"
-nickname = "연준의 단기국채 매입"
+title = "RMP (Reserve Management Purchases) per month"
+nickname = "Fed purchases of Treasury bills"
 series = []
-desc = "연준이 지급준비금을 채우려고 단기국채를 사들이는 금액입니다. 뉴욕연은이 매달 발표합니다. 자동 수집이 아니라 rmp.toml에 손으로 옮겨 적은 값입니다."
+desc = "The amount of Treasury bills the Fed buys to rebuild reserves. The New York Fed announces it each month. It is not collected automatically; the figures are entered by hand in rmp.toml."
 
 [[cards]]
 kind = "level"
-title = "연준 총자산"
-nickname = "추세 참고"
+title = "Fed total assets"
+nickname = "Trend reference"
 series = ["WALCL"]
 unit = "mn"
 freq = "weekly"
-desc = "연준이 가진 자산 전체입니다(수요일 기준). 늘면 돈을 푸는 쪽, 줄면 거두는 쪽입니다."
+desc = "Everything the Fed holds (as of Wednesday). Rising means it is adding cash; falling means it is withdrawing it."

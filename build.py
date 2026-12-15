@@ -152,18 +152,29 @@ def trim_num(x: Decimal, places: int) -> str:
     return f"{x:,.{places}f}"
 
 
+def strip_zeros(s: str) -> str:
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def fmt_usd(value: Decimal, unit: str) -> str:
-    """Display in 만/억/조 달러. unit: 'bn' (billions) or 'mn' (millions)."""
-    eok = value * 10 if unit == "bn" else value / 100
-    if eok == 0:
-        return "0달러"
-    if abs(eok) >= 10000:
-        return f"{trim_num(eok / 10000, 2)}조 달러"
-    if abs(eok) >= 100:
-        return f"{trim_num(eok, 0)}억 달러"
-    if abs(eok) >= 1:
-        return f"{trim_num(eok, 1).removesuffix('.0')}억 달러"
-    return f"{trim_num(eok * 10000, 0)}만 달러"
+    """Display in thousand/million/billion/trillion dollars. unit: 'bn' (billions) or 'mn' (millions)."""
+    m = value * 1000 if unit == "bn" else value  # millions of dollars
+    sign, a = ("-" if m < 0 else ""), abs(m)
+    if a == 0:
+        return "$0"
+    if a >= Decimal("999950"):
+        return f"{sign}${trim_num(a / 1000000, 2)} trillion"
+    if a >= Decimal("9999.5"):
+        return f"{sign}${strip_zeros(trim_num(a / 1000, 1))} billion"
+    if a >= Decimal("999.5"):
+        return f"{sign}${strip_zeros(trim_num(a / 1000, 2))} billion"
+    if a >= Decimal("0.9995"):
+        return f"{sign}${trim_num(a, 0)} million"
+    return f"{sign}${trim_num(a * 1000, 0)} thousand"
 
 
 def fmt_bp(bp: Decimal) -> str:
@@ -173,11 +184,11 @@ def fmt_bp(bp: Decimal) -> str:
 
 def fmt_signed_usd(diff: Decimal, unit: str) -> str:
     if diff == 0:
-        return "변동 없음"
+        return "no change"
     return ("+" if diff > 0 else "−") + fmt_usd(abs(diff), unit)
 
 
-RAW_UNIT = {"bn": "십억 달러", "mn": "백만 달러", "percent": "%"}
+RAW_UNIT = {"bn": "billions of dollars", "mn": "millions of dollars", "percent": "%"}
 
 
 def esc(s: object) -> str:
@@ -197,7 +208,7 @@ def chart(points: list[tuple[date, Decimal, str]], *, bars: bool = False, zero: 
           start: date, end: date, label: str) -> str:
     """Sparkline (line or bars) for points = (date, value, display text)."""
     if not points:
-        return '<p class="empty">표시할 값이 없습니다.</p>'
+        return '<p class="empty">No values to show.</p>'
     vals = [float(v) for _, v, _ in points]
     lo, hi = min(vals), max(vals)
     if zero or bars:
@@ -252,7 +263,7 @@ def window_bands(window: set[date], start: date, end: date) -> list[tuple[date, 
 
 def recent_table(rows: list[tuple[str, str]], head: tuple[str, str]) -> str:
     body = "".join(f"<tr><td>{esc(a)}</td><td>{esc(b)}</td></tr>" for a, b in rows)
-    return (f'<details><summary>최근 값 {len(rows)}개 보기</summary><table><thead><tr><th>{esc(head[0])}</th>'
+    return (f'<details><summary>Show the last {len(rows)} values</summary><table><thead><tr><th>{esc(head[0])}</th>'
             f'<th>{esc(head[1])}</th></tr></thead><tbody>{body}</tbody></table></details>')
 
 
@@ -268,7 +279,7 @@ def card_html(card: dict, value: str, sub: list[str], body: str, as_of: str, sou
   {subs}
   {body}
   <p class="desc">{esc(card['desc'])}</p>
-  <p class="meta">기준일 {esc(as_of)} · 출처 {links}</p>
+  <p class="meta">As of {esc(as_of)} · Source: {links}</p>
 </section>"""
 
 
@@ -280,22 +291,22 @@ def spread_card(card: dict, cfg: dict, ev: dict, start_days: int) -> tuple[str, 
     need = rules["spread_consecutive_bdays"]
     level = 2 if run >= need else 0
     if run >= need:
-        state = f"월말 창 밖에서 {rules['spread_threshold_bp']}bp 초과가 {run}영업일째 이어지고 있습니다."
+        state = f"The spread has been above {rules['spread_threshold_bp']}bp for {plural(run, 'business day')} in a row outside the month-end window."
     elif run > 0:
-        state = f"월말 창 밖에서 {rules['spread_threshold_bp']}bp 초과 {run}영업일째입니다. {need}영업일이 되면 경고입니다."
+        state = f"The spread has been above {rules['spread_threshold_bp']}bp for {plural(run, 'business day')} outside the month-end window. At {plural(need, 'business day')} this turns to Warning."
     elif inside and bp > rules["spread_threshold_bp"]:
-        state = "0bp를 넘었지만 월말 창 안이라 월말 효과로 봅니다."
+        state = "Above 0bp, but inside the month-end window, so it is treated as a month-end effect."
     else:
-        state = f"월말 창 밖에서 {rules['spread_threshold_bp']}bp를 넘은 날이 이어지고 있지 않습니다."
+        state = f"No run of days above {rules['spread_threshold_bp']}bp outside the month-end window."
     start = d - timedelta(start_days)
-    pts = [(x, v, fmt_bp(v) + (" (월말 창)" if w else "")) for x, v, w, _ in runs if x >= start]
+    pts = [(x, v, fmt_bp(v) + (" (month-end window)" if w else "")) for x, v, w, _ in runs if x >= start]
     body = chart(pts, zero=True, bands=window_bands(ev["window"], start, d), start=start, end=d,
-                 label=f"SOFR−IORB 스프레드 최근 {start_days}일")
-    body += '<p class="legend">가로선 = 0bp · 회색 띠 = 월말 창(말일 전후 2영업일)</p>'
-    body += recent_table([(x.isoformat(), fmt_bp(v) + (" · 월말 창" if w else "")) for x, v, w, _ in runs[-10:]][::-1],
-                         ("날짜", "SOFR − IORB"))
+                 label=f"SOFR−IORB spread, last {start_days} days")
+    body += '<p class="legend">Horizontal line = 0bp · grey band = month-end window (last business day of the month ± 2 business days)</p>'
+    body += recent_table([(x.isoformat(), fmt_bp(v) + (" · month-end window" if w else "")) for x, v, w, _ in runs[-10:]][::-1],
+                         ("Date", "SOFR − IORB"))
     sofr, iorb = dict(ev["sofr"]), dict(ev["iorb"])
-    sub = [f"전 영업일 대비 {fmt_bp(bp - prev)} · SOFR {sofr[d]}% − IORB {iorb[d]}%", esc(state)]
+    sub = [f"{fmt_bp(bp - prev)} vs previous business day · SOFR {sofr[d]}% − IORB {iorb[d]}%", esc(state)]
     out = card_html(card, fmt_bp(bp), sub, body, d.isoformat(),
                     [("FRED SOFR", FRED_PAGE.format(sid="SOFR")), ("FRED IORB", FRED_PAGE.format(sid="IORB"))])
     return out, {"level": level, "text": f"SOFR−IORB {fmt_bp(bp)} ({md(d)}). {state}", "date": d}
@@ -307,23 +318,23 @@ def srf_card(card: dict, cfg: dict, ev: dict, start_days: int) -> tuple[str, dic
     prev = ev["srf"][-2][1]
     floor = fmt_usd(Decimal(str(rules["srf_min_usage_bn"])), "bn")
     if hit:
-        state = f"월말 창 밖인데 사용액이 기준({floor}) 이상입니다."
+        state = f"Usage is at or above the threshold ({floor}) outside the month-end window."
     elif inside and v >= Decimal(str(rules["srf_min_usage_bn"])):
-        state = f"사용액이 기준({floor}) 이상이지만 월말 창 안이라 월말 효과로 봅니다."
+        state = f"Usage is at or above the threshold ({floor}), but inside the month-end window, so it is treated as a month-end effect."
     else:
-        state = f"사용액이 기준({floor}) 미만입니다."
+        state = f"Usage is below the threshold ({floor})."
     start = d - timedelta(start_days)
-    pts = [(x, val, fmt_usd(val, "bn") + (" (월말 창)" if w else "")) for x, val, w, _ in ev["srf"] if x >= start]
+    pts = [(x, val, fmt_usd(val, "bn") + (" (month-end window)" if w else "")) for x, val, w, _ in ev["srf"] if x >= start]
     body = chart(pts, bars=True, bands=window_bands(ev["window"], start, d), start=start, end=d,
-                 label=f"SRF 사용액 최근 {start_days}일")
+                 label=f"SRF usage, last {start_days} days")
     peak = max(pts, key=lambda p: p[1])
-    body += f'<p class="legend">회색 띠 = 월말 창 · {start_days}일 최고 {esc(fmt_usd(peak[1], "bn"))} ({md(peak[0])})</p>'
-    body += recent_table([(x.isoformat(), f"{val} · {fmt_usd(val, 'bn')}" + (" · 월말 창" if w else ""))
-                          for x, val, w, _ in ev["srf"][-10:]][::-1], ("날짜", "원본(십억 달러) · 환산"))
-    sub = [f"전 영업일 대비 {fmt_signed_usd(v - prev, 'bn')} · 원본 {v} (십억 달러)", esc(state)]
+    body += f'<p class="legend">Grey band = month-end window · {start_days}-day high {esc(fmt_usd(peak[1], "bn"))} ({md(peak[0])})</p>'
+    body += recent_table([(x.isoformat(), f"{val} · {fmt_usd(val, 'bn')}" + (" · month-end window" if w else ""))
+                          for x, val, w, _ in ev["srf"][-10:]][::-1], ("Date", "Raw (billions of dollars) · converted"))
+    sub = [f"{fmt_signed_usd(v - prev, 'bn')} vs previous business day · raw {v} (billions of dollars)", esc(state)]
     out = card_html(card, fmt_usd(v, "bn"), sub, body, d.isoformat(),
                     [("FRED RPONTTLD", FRED_PAGE.format(sid="RPONTTLD"))])
-    return out, {"level": 1 if hit else 0, "text": f"SRF 사용 {fmt_usd(v, 'bn')} ({md(d)}). {state}", "date": d}
+    return out, {"level": 1 if hit else 0, "text": f"SRF usage {fmt_usd(v, 'bn')} ({md(d)}). {state}", "date": d}
 
 
 def next_tax_date(cfg: dict, today: date) -> date:
@@ -343,29 +354,29 @@ def level_card(card: dict, cfg: dict, obs: Obs, start_days: int, today: date) ->
     weekly = card.get("freq") == "weekly"
     d, v = obs[-1]
     prev = obs[-2][1]
-    sub = [f"{'전주' if weekly else '전 영업일'} 대비 {fmt_signed_usd(v - prev, unit)} · 원본 {v:,} ({RAW_UNIT[unit]})"]
+    sub = [f"{fmt_signed_usd(v - prev, unit)} vs previous {'week' if weekly else 'business day'} · raw {v:,} ({RAW_UNIT[unit]})"]
     flag, ref = "", None
     if card.get("reference") == "reserves":
         ref = Decimal(rules["reserves_reference_mn"])
         gap = v - ref
-        side = "많습니다" if gap >= 0 else "적습니다"
-        sub.append(f"2019년 9월 레포 위기 때 수준({fmt_usd(ref, 'mn')})보다 {fmt_usd(abs(gap), 'mn')} {side}.")
+        side = "above" if gap >= 0 else "below"
+        sub.append(f"{fmt_usd(abs(gap), 'mn')} {side} the level at the September 2019 repo crisis ({fmt_usd(ref, 'mn')}).")
     if card.get("reference") == "rrp" and v < Decimal(str(rules["rrp_depleted_bn"])):
-        flag = '<span class="tag">완충재 소진 상태</span>'
-        sub.append(f"잔액이 {fmt_usd(Decimal(str(rules['rrp_depleted_bn'])), 'bn')} 밑입니다. 충격을 대신 받아 줄 여력이 없습니다. 신호등 계산에는 넣지 않습니다.")
+        flag = '<span class="tag">Buffer depleted</span>'
+        sub.append(f"The balance is below {fmt_usd(Decimal(str(rules['rrp_depleted_bn'])), 'bn')}. There is no room left to absorb a shock. Not used for the signal light.")
     if card.get("show_events"):
         nxt = next_tax_date(cfg, today)
-        when = "오늘" if nxt == today else f"{(nxt - today).days}일 뒤"
-        sub.append(f'다음 {esc(cfg["tax_dates"]["label"])}: {nxt.isoformat()} ({when}) · '
-                   f'<a href="{esc(cfg["tax_dates"]["source"])}" rel="noopener">IRS 기준</a>')
+        when = "today" if nxt == today else f"in {plural((nxt - today).days, 'day')}"
+        sub.append(f'Next {esc(cfg["tax_dates"]["label"])}: {nxt.isoformat()} ({when}) · '
+                   f'<a href="{esc(cfg["tax_dates"]["source"])}" rel="noopener">IRS Publication 509</a>')
     start = d - timedelta(start_days)
     pts = [(x, val, fmt_usd(val, unit)) for x, val in obs if x >= start]
-    body = chart(pts, ref=ref, start=start, end=d, label=f"{card['title']} 최근 {start_days}일")
+    body = chart(pts, ref=ref, start=start, end=d, label=f"{card['title']}, last {start_days} days")
     lo, hi = min(pts, key=lambda p: p[1]), max(pts, key=lambda p: p[1])
-    body += (f'<p class="legend">{start_days}일 범위 {esc(fmt_usd(lo[1], unit))} ({md(lo[0])}) ~ '
+    body += (f'<p class="legend">{start_days}-day range {esc(fmt_usd(lo[1], unit))} ({md(lo[0])}) to '
              f'{esc(fmt_usd(hi[1], unit))} ({md(hi[0])})</p>')
     body += recent_table([(x.isoformat(), f"{val:,} · {fmt_usd(val, unit)}") for x, val in obs[-10:]][::-1],
-                         ("날짜", f"원본({RAW_UNIT[unit]}) · 환산"))
+                         ("Date", f"Raw ({RAW_UNIT[unit]}) · converted"))
     return card_html(card, fmt_usd(v, unit), sub, body, d.isoformat(),
                      [(f"FRED {sid}", FRED_PAGE.format(sid=sid))], flag)
 
@@ -380,24 +391,24 @@ def rmp_card(card: dict, rmp: dict, today: date) -> str:
     if prev is not None:
         before = Decimal(str(prev["rmp_bn"]))
         if amount > before:
-            flag = f'<span class="tag up">{"재개" if before == 0 else "증액"}</span>'
-        was = "매입 없음" if before == 0 else fmt_usd(before, "bn")
-        change = "변동 없음" if amount == before else f"{was} → {fmt_usd(amount, 'bn')}"
-        sub.append(f"직전 기간({md(prev['period_start'])}~{md(prev['period_end'])}) 대비 {change}")
-    sub.append(f"같은 기간 재투자 매입 약 {fmt_usd(Decimal(str(cur['reinvest_bn'])), 'bn')}")
+            flag = f'<span class="tag up">{"Resumed" if before == 0 else "Increased"}</span>'
+        was = "no purchases" if before == 0 else fmt_usd(before, "bn")
+        change = "no change" if amount == before else f"{was} → {fmt_usd(amount, 'bn')}"
+        sub.append(f"Previous period ({md(prev['period_start'])}–{md(prev['period_end'])}): {change}")
+    sub.append(f"Reinvestment purchases over the same period: about {fmt_usd(Decimal(str(cur['reinvest_bn'])), 'bn')}")
     if today > cur["period_end"]:
-        sub.append("<strong>이 기간은 끝났습니다. 뉴욕연은의 새 일정을 rmp.toml에 적어야 합니다.</strong>")
-    rows = [(f"{s['period_start']} ~ {s['period_end']}",
-             f"RMP {fmt_usd(Decimal(str(s['rmp_bn'])), 'bn')} · 재투자 {fmt_usd(Decimal(str(s['reinvest_bn'])), 'bn')}")
+        sub.append("<strong>This period has ended. The New York Fed's new schedule needs to be added to rmp.toml.</strong>")
+    rows = [(f"{s['period_start']} to {s['period_end']}",
+             f"RMP {fmt_usd(Decimal(str(s['rmp_bn'])), 'bn')} · reinvestment {fmt_usd(Decimal(str(s['reinvest_bn'])), 'bn')}")
             for s in sched[::-1]]
-    body = recent_table(rows, ("기간", "매입 예정액(약)"))
-    value = f"약 {fmt_usd(amount, 'bn')}" if amount > 0 else "매입 없음"
-    as_of = f"{cur['period_start']} ~ {cur['period_end']} (원문 확인 {cur['checked']})"
-    return card_html(card, value, sub, body, as_of, [("뉴욕연은 일정표", rmp["source"])], flag)
+    body = recent_table(rows, ("Period", "Planned purchases (approx.)"))
+    value = f"About {fmt_usd(amount, 'bn')}" if amount > 0 else "No purchases"
+    as_of = f"{cur['period_start']} to {cur['period_end']} (source checked {cur['checked']})"
+    return card_html(card, value, sub, body, as_of, [("New York Fed schedule", rmp["source"])], flag)
 
 
 # ── page ────────────────────────────────────────────────────────────────
-LEVELS = [("ok", "●", "정상"), ("warn", "▲", "주의"), ("crit", "■", "경고")]
+LEVELS = [("ok", "●", "Normal"), ("warn", "▲", "Caution"), ("crit", "■", "Warning")]
 
 CSS = """
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
@@ -456,7 +467,8 @@ JS = """
   var built = new Date(document.body.dataset.built), hours = (Date.now() - built) / 36e5;
   if (hours > 36) {
     var b = document.getElementById('old');
-    b.textContent = '이 화면은 ' + Math.floor(hours / 24) + '일 전에 만들어졌습니다. 자동 갱신이 멈췄을 수 있습니다.';
+    var n = Math.floor(hours / 24);
+    b.textContent = 'This page was built ' + n + (n === 1 ? ' day' : ' days') + ' ago. The automatic update may have stopped.';
     b.hidden = false;
   }
   document.querySelectorAll('.spark').forEach(function(el){
@@ -490,7 +502,7 @@ def stale_notes(cfg: dict, series: dict[str, Obs], bdays: list[date], today: dat
             else:
                 late = bdays_between(bdays, last, today) > rules["stale_daily_bdays"]
             if late:
-                notes.append(f"{sid} 마지막 값 {last.isoformat()}")
+                notes.append(f"{sid} last value {last.isoformat()}")
     return notes
 
 
@@ -520,35 +532,35 @@ def build(cfg: dict, rmp: dict, series: dict[str, Obs], now: datetime) -> str:
         f"<li><b>{LEVELS[s['level']][1]} {LEVELS[s['level']][2]}</b>{esc(s['text'])}</li>" for s in signals
     )
     stale = stale_notes(cfg, series, ev["bdays"], today)
-    stale_html = (f'<p class="banner">데이터 지연 — {esc(" / ".join(stale))}</p>' if stale else "")
+    stale_html = (f'<p class="banner">Data delayed — {esc(" / ".join(stale))}</p>' if stale else "")
     as_of = min(s["date"] for s in signals)
     kst = now.astimezone(KST)
     r = cfg["rules"]
     return f"""<!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>매크로 대시보드 — 달러 유동성 배관</title>
+<title>Macro Dashboard — Dollar Liquidity Plumbing</title>
 <style>{CSS}</style>
 </head>
 <body data-built="{kst.isoformat(timespec='seconds')}">
 <main>
-<h1>매크로 대시보드 · 달러 유동성 배관</h1>
-<p class="q">지금 미국 단기자금시장에 돈이 모자란가?</p>
+<h1>Macro Dashboard · Dollar Liquidity Plumbing</h1>
+<p class="q">Is the US short-term funding market short of cash right now?</p>
 <p class="banner" id="old" hidden></p>
 {stale_html}
 <section class="top">
   <span class="pill {cls}"><span aria-hidden="true">{icon}</span>{name}</span>
   <ul class="reasons">{reasons}</ul>
-  <p class="stamp">갱신 {kst:%Y-%m-%d %H:%M} KST · 데이터 기준일 {as_of.isoformat()} (미국 날짜)</p>
+  <p class="stamp">Updated {kst:%Y-%m-%d %H:%M} KST · data as of {as_of.isoformat()} (US date)</p>
 </section>
 {''.join(cards)}
 <footer>
-<p>신호등은 SOFR−IORB 스프레드와 SRF 사용액 두 가지로만 정합니다. 경고: 월말 창 밖에서 스프레드가 {r['spread_threshold_bp']}bp를 넘는 날이 {r['spread_consecutive_bdays']}영업일 이어질 때. 주의: 월말 창 밖에서 SRF 사용액이 {esc(fmt_usd(Decimal(str(r['srf_min_usage_bn'])), 'bn'))} 이상일 때. 월말 창은 그 달 마지막 영업일과 앞뒤 {r['month_end_window_bdays']}영업일입니다.</p>
-<p>이 기준은 검증되지 않은 가정입니다. 투자 권유가 아니며 사고파는 신호로 쓰지 않습니다.</p>
-<p>수치는 FRED(세인트루이스 연준)와 뉴욕연은 공개 자료를 그대로 옮긴 것입니다. 억·조 단위 환산값 옆에 원본 값을 함께 적었습니다. SOFR은 거래일 다음 영업일에 발표되어 하루 늦습니다.</p>
+<p>The signal light uses only two things: the SOFR−IORB spread and SRF usage. Warning: the spread stays above {r['spread_threshold_bp']}bp for {r['spread_consecutive_bdays']} business days in a row outside the month-end window. Caution: SRF usage is {esc(fmt_usd(Decimal(str(r['srf_min_usage_bn'])), 'bn'))} or more outside the month-end window. The month-end window is the last business day of the month and the {r['month_end_window_bdays']} business days before and after it.</p>
+<p>These thresholds are untested assumptions. This is not investment advice and is not a buy or sell signal.</p>
+<p>Figures are copied as published by FRED (Federal Reserve Bank of St. Louis) and the New York Fed. The raw value is shown next to each converted amount. SOFR is published on the business day after the trade date, so it lags by one day.</p>
 </footer>
 </main>
 <script>{JS}</script>
