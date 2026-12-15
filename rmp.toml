@@ -1,0 +1,23 @@
+# RMP(지준 관리 매입) 일정 — 손으로 적는 파일
+#
+# 뉴욕연은이 매달 9영업일 전후에 다음 한 달 치 일정을 발표한다
+# (근거: 뉴욕연은 2025-12-10 성명 https://www.newyorkfed.org/markets/opolicy/operating_policy_251210a).
+# 새 기간이 발표되면 아래 source 페이지의 표 맨 윗줄을 보고 [[schedule]] 한 덩어리를 맨 아래에 추가한다.
+# 금액 단위는 십억 달러. 원문에 "approximately"로 적힌 값이다.
+# 원문에서 직접 확인한 기간만 적는다. 블로그·기사로만 본 값은 적지 않는다.
+
+source = "https://www.newyorkfed.org/markets/domestic-market-operations/monetary-policy-implementation/treasury-securities/treasury-securities-operational-details"
+
+[[schedule]]
+period_start = 2026-11-16
+period_end = 2026-12-11
+rmp_bn = 0.0
+reinvest_bn = 14.0
+checked = 2026-12-15
+
+[[schedule]]
+period_start = 2026-12-14
+period_end = 2027-01-14
+rmp_bn = 10.0
+reinvest_bn = 12.4
+checked = 2026-12-15
