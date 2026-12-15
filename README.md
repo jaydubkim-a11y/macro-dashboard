@@ -31,14 +31,15 @@ python build.py --backtest   # 경고 규칙이 과거 데이터에서 어떻게
 
 값은 `config.toml`의 `[rules]`에 있다. 2027-01 첫 주에 연말 데이터로 점검한다.
 
-## GitHub에 올리는 순서 (아직 하지 않음)
+## GitHub에 올린 상태 (2026-12-15)
 
-1. GitHub에서 공개 저장소를 만든다 (예: `macro-dashboard`)
-2. 이 폴더를 구글 드라이브 밖으로 복사한 뒤 그 폴더에서 `git init` → 첫 push
-   (드라이브 안에서 git을 쓰면 동기화와 충돌한다)
-3. 저장소 Settings → Pages → Source를 "Deploy from a branch", `main` / `/docs`로 정한다
-4. Actions 탭에서 `daily`를 "Run workflow"로 한 번 손으로 돌린다
-5. 다음 날 07:00 KST 예약 실행이 돌았는지 확인한다
+- 저장소는 공개다. 화면은 GitHub Pages가 `main` 브랜치의 `/docs` 폴더에서 내보낸다
+- 화면 주소: https://jaydubkim-a11y.github.io/macro-dashboard/
+- `daily` 작업이 매일 07:00 KST에 돌아 `data/`와 `docs/index.html`을 다시 저장한다.
+  Actions 탭에서 `daily`를 "Run workflow"로 손으로 돌릴 수도 있다
+- 2026-12-15에 손으로 한 번 돌려 성공했다. 예약 실행은 2026-12-16이 처음이다
+- 파일은 이 저장소에서 고친다. 구글 드라이브 안에 둔 사본을 고쳐도 화면은 바뀌지 않는다
+  (드라이브 안에서 git을 쓰면 동기화와 충돌한다)
 
 ## 데이터 출처
 
